@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FastNomas · 世界漫游</title>
+<style>
+:root{color-scheme:dark;--a:#bafa7c;--line:#ffffff18;--dim:#a8b3ad}*{box-sizing:border-box}
+body{margin:0;background:#101312;color:#f3f6f4;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1280px;width:94%;margin:auto;padding-bottom:36px}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:24px 0}h1{font-size:21px;letter-spacing:-.6px;margin:0}b{color:var(--a)}small,label,summary,#detail{color:var(--dim)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 302px;gap:22px}section,aside{min-width:0}aside,.pad{border:1px solid var(--line);background:#191e1c;border-radius:18px;padding:18px}
+.viewer{aspect-ratio:16/9;display:grid;place-items:center;background:radial-gradient(ellipse,#1d3027,#0a0f0d);border-radius:18px;overflow:hidden;position:relative}
+video{position:absolute;width:100%;height:100%;object-fit:contain;background:#000}#empty{text-align:center}#empty svg{display:block;margin:0 auto 16px}
+button,input,textarea,select,a{font:inherit;border-radius:9px;background:#242a27;color:inherit;border:1px solid var(--line);padding:9px 12px;min-width:0}
+button,a,summary{cursor:pointer}textarea,input,select{width:100%;background:#111613;margin:5px 0 12px}textarea{resize:vertical}
+label{display:block;flex:1}.primary{background:var(--a);color:#18210e;font-weight:650;flex:1}button:hover:not(:disabled),a:hover{border-color:var(--a)}
+button:disabled{opacity:.38;cursor:default}a{text-decoration:none;white-space:nowrap}aside h2{font-size:16px;margin:0 0 15px}details{margin-top:14px}
+footer{margin:12px 0 18px;flex-wrap:wrap}.pad{display:flex;flex-wrap:wrap;justify-content:space-around;gap:16px}.keys{display:grid;grid-template-columns:repeat(3,56px);gap:5px;text-align:center}
+.keys button{padding:7px 0}.keys span{grid-column:1/4;color:var(--dim);font-size:12px;margin-bottom:4px}.keys button:first-of-type{grid-column:2}
+.keys button:nth-of-type(2){grid-column:1}.quick{display:flex;flex-direction:column;justify-content:end;gap:6px}#timeline{display:flex;gap:8px;overflow:auto;margin-top:16px;padding-bottom:6px}
+#timeline button{white-space:nowrap}button.active{color:var(--a);border-color:var(--a)}progress{width:100%;height:5px;accent-color:var(--a)}#status{overflow-wrap:anywhere}
+@media(max-width:820px){.layout{grid-template-columns:1fr}.pad{gap:10px;padding:12px}.keys{grid-template-columns:repeat(3,44px)}.quick{flex-direction:row}header{padding:16px 0}}
+</style>
+<main>
+<header><h1><b>◈</b> FastNomas</h1><small>HY-NOMAS　/　世界漫游</small></header>
+<div class="layout">
+<section>
+<div class="viewer">
+<div id="empty"><svg width="96" height="62" viewBox="0 0 96 62" fill="none" stroke="#bafa7c" stroke-width="1.6" aria-hidden="true"><circle cx="64" cy="16" r="10"/><path d="M3 53 34 10 63 53H3Zm52-11 13-12 25 23H63M22 27l11 5 10-9M15 60h66"/></svg>输入场景，开始一段漫游</div>
+<video id="screen" playsinline muted controls hidden></video></div>
+<progress id="bar" max="100" value="0"></progress>
+<footer><div><div role="status" id="status">等待创建世界</div><small id="detail">每次移动都会沿用之前的场景</small></div><a id="save" hidden>下载片段 ↓</a></footer>
+<div class="pad">
+<div class="keys"><span>移动 · WASD</span><button data-key="w" data-act="forward">前进</button><button data-key="a" data-act="left">左移</button><button data-key="s" data-act="backward">后退</button><button data-key="d" data-act="right">右移</button></div>
+<div class="keys"><span>视角 · 方向键</span><button data-key="arrowup" data-act="look_up">抬头</button><button data-key="arrowleft" data-act="look_left">左转</button><button data-key="arrowdown" data-act="look_down">低头</button><button data-key="arrowright" data-act="look_right">右转</button></div>
+<div class="quick"><button data-act="stay">原地观察</button><button data-act="follow_prompt">按描述推进</button></div>
+</div>
+<div id="timeline"></div>
+</section>
+<aside><h2>场景设置</h2>
+<label>场景描述<textarea id="prompt" rows="6" maxlength="4096">First-person view from a wooden footbridge over a still emerald lake, tall pine trees and snowy mountains in the distance, soft morning light.</textarea></label>
+<label>起始画面 · 可选 PNG<input id="image" type="file" accept="image/png"></label>
+<label>画面尺寸<select id="size"><option>384x224</option><option>512x288</option><option>256x160</option><option>224x384</option><option>768x448</option></select></label>
+<div class="row"><label>种子<input type="number" id="seed" value="42" min="0" max="2147483647"></label><label>步数<input type="number" id="steps" value="8" min="1" max="32"></label></div>
+<div class="row"><button class="primary" id="start">创建世界</button><button id="reset">结束</button></div>
+<details id="auth"><summary>访问密钥</summary><input id="key" type="password" autocomplete="off" placeholder="仅启用鉴权时需要"></details>
+<p><small>修改描述后，在下一步动作生效。回看不会改变当前位置。结束会释放世界并清空回看列表，请先保存需要的片段。</small></p>
+</aside></div>
+</main>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const controls = [...document.querySelectorAll('[data-act]')]
+let world='', busy=false, revision=0, clips=[]
+function refresh(){
+  $('start').disabled=busy||!!world
+  $('reset').disabled=!world
+  $('reset').textContent=busy?'取消并结束':'结束'
+  for(const id of ['image','size','steps','seed','key']) $(id).disabled=busy||!!world
+  for(const b of controls)b.disabled=busy||!world
+}
+async function api(path,method='GET',body=null,bytes=false){
+  const headers={}
+  if($('key').value)headers.Authorization='Bearer '+$('key').value
+  if(body && !(body instanceof FormData)){headers['Content-Type']='application/json';body=JSON.stringify(body)}
+  const r=await fetch('/v1/'+path,{method,headers,body,redirect:'error'})
+  if(!r.ok){
+    if(r.status===401)$('auth').open=true
+    throw Error(r.status===401?'请检查访问密钥':r.status===429?'已有其他世界正在使用引擎':(await r.json()).error||r.status)
+  }
+  return bytes?r.blob():r.json()
+}
+function show(c){
+  $('screen').hidden=false;$('empty').hidden=true
+  $('screen').src=c.url;$('screen').play().catch(()=>{})
+  $('save').hidden=false;$('save').href=c.url;$('save').download='nomas-'+c.item.segment_index+'.mp4'
+  for(const x of clips)x.button.classList.toggle('active',x===c)
+  $('detail').textContent=c.item.size+' · '+c.item.frames+' 帧 · 24 fps · 推理 '+(c.item.inference_ms/1000).toFixed(2)+' 秒'
+}
+function release(){
+  world=''
+  for(const c of clips)URL.revokeObjectURL(c.url)
+  clips=[];$('timeline').replaceChildren();$('screen').removeAttribute('src');$('screen').load()
+  $('screen').hidden=true;$('empty').hidden=false;$('save').hidden=true;$('bar').value=0;$('detail').textContent=''
+}
+async function run(action,title){
+  const prompt=$('prompt').value.trim()
+  if(!prompt||busy)return
+  busy=true;refresh()
+  const rev=++revision
+  $('status').textContent='准备中…';$('bar').value=0
+  try{
+    let id
+    if(!world){
+      const [width,height]=$('size').value.split('x').map(Number)
+      const form=new FormData()
+      for(const [k,v] of Object.entries({width,height,prompt,seed:$('seed').value,steps:$('steps').value}))form.set(k,v)
+      if($('image').files[0])form.set('image',$('image').files[0])
+      const w=await api('worlds','POST',form)
+      world=w.id;id=w.current_job;refresh()
+    }else id=(await api('worlds/'+world+'/actions','POST',{action,prompt})).id
+    for(;;){
+      const item=await api('videos/'+id)
+      if(rev!==revision)return
+      $('bar').value=item.progress;$('status').textContent=title+' · '+item.progress+'%'
+      if(item.status==='completed'){
+        const blob=await api('videos/'+id+'/content','GET',null,true)
+        if(rev!==revision)return
+        const c={item,url:URL.createObjectURL(blob),button:document.createElement('button')}
+        c.button.textContent=item.segment_index+'  '+title;c.button.onclick=()=>show(c)
+        clips.push(c);$('timeline').append(c.button)
+        if(clips.length>12){const old=clips.shift();URL.revokeObjectURL(old.url);old.button.remove()}
+        show(c);$('timeline').scrollLeft=$('timeline').scrollWidth
+        $('status').textContent='已到达第 '+item.segment_index+' 段';break
+      }
+      if(['failed','cancelled'].includes(item.status)){world='';throw Error('生成失败或已取消，请重新创建')}
+      await new Promise(resolve=>setTimeout(resolve,250))
+    }
+  }catch(e){if(rev===revision){if(e.message==='world unavailable')world='';$('status').textContent=e.message}}
+  finally{if(rev===revision){busy=false;refresh()}}
+}
+$('start').onclick=()=>{release();run('stay','起点')}
+$('reset').onclick=async()=>{
+  ++revision;busy=true;refresh();$('reset').disabled=true
+  try{await api('worlds/'+world,'DELETE');$('status').textContent='世界已结束'}
+  catch(e){$('status').textContent=e.message}
+  finally{release();busy=false;refresh()}
+}
+for(const b of controls)b.onclick=()=>run(b.dataset.act,b.textContent)
+document.addEventListener('keydown',e=>{
+  if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return
+  const b=controls.find(x=>x.dataset.key===e.key.toLowerCase())
+  if(b&&!b.disabled){e.preventDefault();b.click()}
+})
+window.addEventListener('pagehide',event=>{
+  if(event.persisted||!world)return
+  const headers=$('key').value?{Authorization:'Bearer '+$('key').value}:{}
+  fetch('/v1/worlds/'+world,{method:'DELETE',headers,keepalive:true,redirect:'error'}).catch(()=>{})
+})
+refresh()
+</script>
+</html>
