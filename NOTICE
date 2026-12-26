@@ -1,0 +1,12 @@
+FastNomas
+Derived from FastLLM by ztxz16 and contributors, Apache License 2.0.
+https://github.com/ztxz16/fastllm/tree/78e13179c21f34b5a4fd8f0cefb5c4a0bf692ef9
+
+This distribution extracts the HY-NOMAS pipeline, camera and reference conditioning,
+continuous tensor kernels, tokenizer and PNG codec. It adds an independent build,
+HTTP server, browser client and FastPlugin discovery.
+Model weights, tokenizer assets and third-party model terms are not distributed.
+
+FlashInfer (Apache-2.0) is included in third_party/flashinfer.
+json11 (MIT, Dropbox) carries the notice in third_party/json11/json11.hpp.
+cpp-httplib (MIT, Yuji Hirose) is in third_party/httplib/httplib.h.
